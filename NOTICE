@@ -1,0 +1,23 @@
+MaterialTV
+Copyright 2026 taufiqpsumarna (https://github.com/taufiqpsumarna/MaterialTV)
+
+This product is a modified version of material-tv-launcher
+Copyright Prudhvi Rampey and contributors (https://github.com/0xRampey/material-tv-launcher),
+licensed under the Apache License, Version 2.0 (see LICENSE). Based on upstream commit 9d61f6f.
+
+Files modified or added by MaterialTV (Apache License 2.0, section 4(b)):
+- AndroidManifest.xml (SHOW_APPS intent; settings activity not exported)
+- src/com/rampey/materialtv/HomeActivity.java (clock, weather, Now Playing, dock, Apps page changes)
+- src/com/rampey/materialtv/Screensaver.java (layout, lyrics mode, still dimmed wallpaper)
+- src/com/rampey/materialtv/Lyrics.java (new)
+- src/com/rampey/materialtv/Weather.java (new)
+- src/com/rampey/materialtv/EqualizerBadge.java (removed)
+- res/drawable/ic_air.xml, ic_humidity.xml, ic_skip_next.xml, ic_skip_previous.xml, ic_uv.xml (new)
+- README.md, AGENTS.md, docs/ (rewritten or added), .gitignore
+
+Third-party components and their licences:
+- material-color-utilities, Copyright 2021 Google LLC, Apache License 2.0 (third_party/material-color-utilities/LICENSE)
+- Google Sans Flex, SIL Open Font License 1.1 (assets/fonts/GoogleSansFlex-OFL.txt, GoogleSansFlex-TRADEMARKS.md)
+- sherpa-onnx, Apache License 2.0 (assets/licenses/sherpa-onnx-LICENSE.txt, third_party/sherpa-onnx/README.md)
+- ONNX Runtime, MIT (assets/licenses/onnxruntime-LICENSE.txt, onnxruntime-ThirdPartyNotices.txt)
+- Silero VAD, MIT (assets/licenses/silero-vad-LICENSE.txt)
