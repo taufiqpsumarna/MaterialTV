@@ -1,14 +1,13 @@
 # Offline voice typing on Google TV
 
-Voice typing in a text field does not go through MaterialTV. It uses Google's speech service
-(`com.google.android.tts`, `GoogleTTSRecognitionService`), the system's speech recognizer; Gboard TV's mic uses
-it (hold the remote's mic key while a text field has focus). The remote's **Assistant** button is something
-else: it opens Google Assistant (`katniss`), which works online only.
+Voice typing in a text field uses the system's speech recognizer (secure setting `voice_recognition_service`);
+Gboard TV's mic uses it (hold the remote's mic key while a text field has focus). Out of the box that is Google's
+speech service (`com.google.android.tts`, `GoogleTTSRecognitionService`). Gboard TV creates the default
+recognizer and passes the remote's audio as a pipe in Google's extra `com.google.recognition.extra.AUDIO_SOURCE`.
+The remote's **Assistant** button is something else: it opens Google Assistant (`katniss`), which works online only.
 
-MaterialTV's **Ask** button is unrelated to both. It records audio itself (`src/com/rampey/voice/Engine.java`),
-uses sherpa-onnx only for the Silero speech-end detector, and sends the clip to Gemini through OpenRouter; no
-on-device speech-to-text model is shipped. Its `AssistRecognitionService` exists only because Android requires
-one for an assistant app and answers every request with an error.
+MaterialTV's `AssistRecognitionService` can be selected as that recognizer to make **Indonesian work offline**
+(see below). MaterialTV's **Ask** button is unrelated: it records audio itself and sends the clip to Gemini.
 
 Checked on a Xiaomi TV Stick 4K 2nd gen (Google TV 14) on 2026-12-04. Other Google TV devices with the same
 Google speech service should behave the same way.
@@ -31,14 +30,35 @@ twice to focus **Download**, then **OK**.
 
 - **English works offline.** With the internet cut, the online request failed (`GRPC_ERROR 14`, `onFallback`)
   and the offline en-US pack (SODA) produced the text.
-- **Indonesian works online only.** To add it to Gboard: Gboard Settings > Languages, turn off **Use system
-  languages** first, then add Indonesian. The globe key, 4th on the bottom row, switches languages; in
-  Indonesian the hint reads "Tekan lama 🎤 untuk berbicara". Gboard asks for the old locale code `in`, the
-  speech service logs "Returning no LP, as MDD does not support locale: id" and falls back to online
-  recognition, so an installed id-ID pack is never used. No ADB fix is known. Offline Indonesian would need a
-  different recognizer (for example Whisper through sherpa-onnx); that has not been done.
+- **Indonesian works online only with Google's recognizer alone.** To add it to Gboard: Gboard Settings >
+  Languages, turn off **Use system languages** first, then add Indonesian. The globe key, 4th on the bottom row,
+  switches languages; in Indonesian the hint reads "Tekan lama 🎤 untuk berbicara". Gboard asks for the old
+  locale code `in`, the speech service logs "Returning no LP, as MDD does not support locale: id" and falls back to
+  online recognition, so an installed id-ID pack is never used. Asked with `id-ID`, the same service uses the
+  installed pack offline ("Found matching installed packs: id-ID_v3059").
 - **`android.speech.action.RECOGNIZE_SPEECH` can't be tested with `am start`**: the caller has to use
   `startActivityForResult`.
+
+## Offline Indonesian through MaterialTV
+
+MaterialTV's recognizer (process `com.rampey.materialtv:speech`) passes each request to Google's recognizer
+unchanged except the language: `in` becomes `id-ID`. Google's offline packs then serve both English and
+Indonesian, with live words. If Google's speech service is missing, it falls back to on-device Whisper
+(English/Indonesian) when a sherpa-onnx Whisper export is in the app's `files/asr/` folder (`whisper-encoder.onnx`,
+`whisper-decoder.onnx`, `tokens.txt`); measured on the stick, Whisper tiny/base is slower and far less accurate in
+Indonesian than Google's pack.
+
+```sh
+adb shell settings get secure voice_recognition_service          # note it, to undo
+adb shell pm grant com.rampey.materialtv android.permission.RECORD_AUDIO
+adb shell settings put secure voice_recognition_service com.rampey.materialtv/.AssistRecognitionService
+adb shell am force-stop com.google.android.inputmethod.latin     # Gboard reads the setting when it reconnects
+```
+
+Undo: put back the value you noted (Google's is
+`com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService`), then
+force-stop Gboard again. `logcat -s MaterialTvDictation` shows one line per request (language and engine only,
+never audio or text). `tests/dictation/` builds a developer-only probe that streams a WAV the way Gboard does.
 
 ## Testing without internet
 

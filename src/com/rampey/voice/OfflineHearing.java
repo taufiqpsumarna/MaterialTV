@@ -58,6 +58,13 @@ final class OfflineHearing {
     static Decoded decode(float[] all, long speechFrom, long speechTo, long vadSpeechMs,
                           double peak, double floor, File modelDir, boolean remote,
                           BooleanSupplier active) {
+        return decode(all, speechFrom, speechTo, vadSpeechMs, peak, floor, modelDir, remote, active, null);
+    }
+
+    /** lang: Whisper's language ("en" or "id"), or null for the model's current one. */
+    static Decoded decode(float[] all, long speechFrom, long speechTo, long vadSpeechMs,
+                          double peak, double floor, File modelDir, boolean remote,
+                          BooleanSupplier active, String lang) {
         long started = SystemClock.elapsedRealtime();
         Decoded result = new Decoded();
         if (!active.getAsBoolean()) return result;
@@ -83,7 +90,7 @@ final class OfflineHearing {
         result.preprocessMs = SystemClock.elapsedRealtime() - started;
         long recognitionStart = SystemClock.elapsedRealtime();
         if (enough && active.getAsBoolean())
-            result.text = AudioTools.collapseRepeats(LocalSpeech.transcribe(boosted, RATE, active));
+            result.text = AudioTools.collapseRepeats(LocalSpeech.transcribe(boosted, RATE, active, lang));
         result.transcribeMs = SystemClock.elapsedRealtime() - recognitionStart;
         if (!active.getAsBoolean()) result.text = "";
         return result;

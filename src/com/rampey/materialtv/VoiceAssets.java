@@ -7,12 +7,16 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-/** Supplies the existing speech detector; no speech recognizer or language model is loaded. */
+/** Supplies the speech detector next to a model folder. Ask's folder holds only the detector (no recognizer). */
 final class VoiceAssets {
     private VoiceAssets() { }
 
     static Hear capture(Context context) {
-        File dir = new File(context.getFilesDir(), "voice-capture");
+        return Hear.auto(detector(context, new File(context.getFilesDir(), "voice-capture")));
+    }
+
+    /** Copies the bundled Silero detector into dir once; returns dir. */
+    static File detector(Context context, File dir) {
         File detector = new File(dir, "silero_vad.onnx");
         if (!detector.isFile()) {
             File temporary = new File(dir, "silero_vad.onnx.tmp");
@@ -28,6 +32,6 @@ final class VoiceAssets {
                 android.util.Log.w("MaterialTvVoice", "Speech detector unavailable; using capture fallback");
             }
         }
-        return Hear.auto(dir);
+        return dir;
     }
 }

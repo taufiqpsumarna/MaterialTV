@@ -179,6 +179,10 @@ The assistant cannot read another app's screen or personal watch/listening histo
 click controls, or run an app-navigation loop. The Home-button accessibility service does not read screen contents.
 The assistant log contains timing, token/cost, action metadata and errors, not audio or
 transcripts. The key lives in the app's external files directory; keep USB debugging access trusted.
+When selected as the system speech recognizer (opt-in over ADB, see [docs/voice-typing.md](docs/voice-typing.md)),
+MaterialTV hands voice-typing audio to Google's speech service (the same one Android uses by default; it uses its
+offline packs, and the network when it has one) or to on-device Whisper, and never sends audio anywhere itself;
+`QUERY_ALL_PACKAGES` lets it check the calling app's microphone permission.
 
 Inspect permissions with `aapt2 dump permissions build/material-tv-launcher.apk`.
 

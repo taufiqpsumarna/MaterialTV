@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Developer-only: feeds a WAV to MaterialTV's speech recognizer the way Google TV's keyboard does (an audio pipe). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rampey.dictationprobe">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+    </queries>
+    <application android:label="Dictation probe">
+        <activity android:name=".Probe" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

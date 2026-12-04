@@ -67,9 +67,15 @@ final class LocalSpeech {
         return new File(dir, "parakeet.onnx").exists();
     }
 
-    /** A Whisper model (sherpa-onnx export: whisper-encoder.onnx + whisper-decoder.onnx): whole-clip, English only. */
+    /** A Whisper model (sherpa-onnx export: whisper-encoder.onnx + whisper-decoder.onnx): whole-clip. A multilingual
+     *  model takes the language per transcription ({@link #transcribe(float[], int, BooleanSupplier, String)}). */
     static boolean whisper(File dir) {
         return new File(dir, "whisper-encoder.onnx").exists() && new File(dir, "whisper-decoder.onnx").exists();
+    }
+
+    /** The languages a Whisper transcription may ask for. sherpa-onnx ends the process on an unknown code. */
+    static boolean whisperLanguage(String lang) {
+        return "en".equals(lang) || "id".equals(lang);
     }
 
     /** A Moonshine model (encoder + merged decoder): transcribes a finished clip, no live words. */
@@ -80,6 +86,9 @@ final class LocalSpeech {
     private static volatile OfflineRecognizer offline;
     private static volatile com.k2fsa.sherpa.onnx.OfflineSpeechDenoiser denoiser;
     private static volatile boolean extrasLoaded;
+    private static File offlineDir;           // the folder the whole-clip model came from
+    private static String whisperLang = "en"; // the language the loaded Whisper decodes in
+    static volatile int threads = 4;
 
     /** A fresh Silero voice detector for one listen (it keeps state), or null if the model isn't there. */
     static com.k2fsa.sherpa.onnx.Vad newVad(File dir) {
@@ -138,10 +147,21 @@ final class LocalSpeech {
     }
 
     /** Whole-clip transcription; errors propagate to Engine. Call off the main thread. */
-    static synchronized String transcribe(float[] samples, int rate, java.util.function.BooleanSupplier active) {
+    static String transcribe(float[] samples, int rate, java.util.function.BooleanSupplier active) {
+        return transcribe(samples, rate, active, null);
+    }
+
+    /** Whole-clip transcription in lang ("en" or "id"; null keeps the current one; Whisper only). */
+    static synchronized String transcribe(float[] samples, int rate, java.util.function.BooleanSupplier active, String lang) {
         if (!active.getAsBoolean()) return "";
         OfflineRecognizer r = offline;
         if (r == null || samples.length == 0) return "";
+        if (lang != null && loaded == Hear.Model.WHISPER && !lang.equals(whisperLang)) {
+            if (!whisperLanguage(lang)) throw new IllegalArgumentException("unsupported language");
+            // Same weights, another start token: no reload.
+            r.setConfig(offlineConfig(Hear.Model.WHISPER, offlineDir, lang));
+            whisperLang = lang;
+        }
         OfflineStream st = r.createStream();
         try {
             st.acceptWaveform(samples, rate);
@@ -157,6 +177,38 @@ final class LocalSpeech {
         } finally {
             st.release();
         }
+    }
+
+    private static OfflineRecognizerConfig offlineConfig(Hear.Model kind, File dir, String lang) {
+        OfflineModelConfig.Builder b = OfflineModelConfig.builder();
+        if (kind == Hear.Model.PARAKEET) {
+            b.setNemo(com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig.builder()
+                    .setModel(new File(dir, "parakeet.onnx").getPath()).build());
+        } else if (kind == Hear.Model.WHISPER) {
+            b.setWhisper(com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig.builder()
+                    .setEncoder(new File(dir, "whisper-encoder.onnx").getPath())
+                    .setDecoder(new File(dir, "whisper-decoder.onnx").getPath())
+                    .setLanguage(lang)
+                    .setTask("transcribe")
+                    .setTailPaddings(300)   // 3 s of padding instead of the default 10 s: whisper pads every clip (slow on this chip)
+                    .build());
+        } else {
+            b.setMoonshine(OfflineMoonshineModelConfig.builder()
+                    .setEncoder(new File(dir, "encoder_model.ort").getPath())
+                    .setMergedDecoder(new File(dir, "decoder_model_merged.ort").getPath())
+                    .build());
+        }
+        OfflineModelConfig model = b
+                .setTokens(new File(dir, "tokens.txt").getPath())
+                .setNumThreads(threads)
+                .setProvider("cpu")
+                .setDebug(false)
+                .build();
+        return OfflineRecognizerConfig.builder()
+                .setFeatureConfig(FeatureConfig.builder().setSampleRate(16000).setFeatureDim(80).build())
+                .setOfflineModelConfig(model)
+                .setDecodingMethod("greedy_search")
+                .build();
     }
 
     /** The recognizer if it's already loaded, else null (never waits for a load in progress). */
@@ -185,35 +237,9 @@ final class LocalSpeech {
         long t = System.currentTimeMillis();
         if (kind == Hear.Model.MOONSHINE || kind == Hear.Model.WHISPER || kind == Hear.Model.PARAKEET) {
             try {
-                OfflineModelConfig.Builder b = OfflineModelConfig.builder();
-                if (kind == Hear.Model.PARAKEET) {
-                    b.setNemo(com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig.builder()
-                            .setModel(new File(dir, "parakeet.onnx").getPath()).build());
-                } else if (kind == Hear.Model.WHISPER) {
-                    b.setWhisper(com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig.builder()
-                            .setEncoder(new File(dir, "whisper-encoder.onnx").getPath())
-                            .setDecoder(new File(dir, "whisper-decoder.onnx").getPath())
-                            .setLanguage("en")
-                            .setTask("transcribe")
-                            .setTailPaddings(300)   // 3 s of padding instead of the default 10 s: whisper pads every clip (slow on this chip)
-                            .build());
-                } else {
-                    b.setMoonshine(OfflineMoonshineModelConfig.builder()
-                            .setEncoder(new File(dir, "encoder_model.ort").getPath())
-                            .setMergedDecoder(new File(dir, "decoder_model_merged.ort").getPath())
-                            .build());
-                }
-                OfflineModelConfig model = b
-                        .setTokens(new File(dir, "tokens.txt").getPath())
-                        .setNumThreads(4)
-                        .setProvider("cpu")
-                        .setDebug(false)
-                        .build();
-                offline = new OfflineRecognizer(OfflineRecognizerConfig.builder()
-                        .setFeatureConfig(FeatureConfig.builder().setSampleRate(16000).setFeatureDim(80).build())
-                        .setOfflineModelConfig(model)
-                        .setDecodingMethod("greedy_search")
-                        .build());
+                whisperLang = "en";
+                offline = new OfflineRecognizer(offlineConfig(kind, dir, whisperLang));
+                offlineDir = dir;
                 loaded = kind;
                 loadMs = System.currentTimeMillis() - t;
                 android.util.Log.i(Voice.tag, "local speech (" + kind.id() + ") loaded in " + loadMs + " ms");

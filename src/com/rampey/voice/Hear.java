@@ -18,7 +18,8 @@ public final class Hear {
         NEMO,
         /** Moonshine (encoder_model.ort, decoder_model_merged.ort): whole clip. */
         MOONSHINE,
-        /** Whisper, English (whisper-encoder.onnx, whisper-decoder.onnx): whole clip. */
+        /** Whisper (whisper-encoder.onnx, whisper-decoder.onnx): whole clip; a multilingual model takes the language
+         *  per listen. */
         WHISPER,
         /** Parakeet / NeMo CTC whole-clip (parakeet.onnx): whole clip, punctuation included. */
         PARAKEET;

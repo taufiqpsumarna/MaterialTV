@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The speech recognizer checks each caller's microphone permission (Android's app ops look the caller's package
+         up from this app), and any app may ask it for voice typing. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
@@ -127,13 +130,17 @@
             android:name=".AssistSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <!-- Voice typing (the system speech recognizer) on the device, in its own process: the model's memory and any
+             native failure stay out of Home. Also the recognizer Android requires for the assistant. -->
         <service
             android:name=".AssistRecognitionService"
             android:exported="true"
-            android:label="Ask">
+            android:process=":speech"
+            android:label="MaterialTV offline speech">
             <intent-filter>
                 <action android:name="android.speech.RecognitionService" />
             </intent-filter>
+            <meta-data android:name="android.speech" android:resource="@xml/recognition_service" />
         </service>
     </application>
 </manifest>
