@@ -59,3 +59,9 @@ To undo, switch Private DNS back to Automatic and restore the previous specifier
 adb shell 'settings put global private_dns_mode opportunistic'
 adb shell 'settings put global private_dns_specifier <previous-value>'
 ```
+
+If the value you read was `null`, remove the setting instead:
+
+```sh
+adb shell 'settings delete global private_dns_specifier'
+```
