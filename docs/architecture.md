@@ -9,15 +9,15 @@ and `third_party/` against `android.jar` (API 34, min SDK 31) and packages the A
 | Path | Contents |
 | --- | --- |
 | `AndroidManifest.xml` | Package `com.rampey.materialtv`; activities, services, permissions |
-| `src/com/rampey/materialtv/` | The launcher, screensaver and assistant |
-| `src/com/rampey/voice/` | Internal voice-capture package (speech detection, turn-taking) used by Ask |
+| `src/com/rampey/materialtv/` | The launcher, screensaver, assistant and speech recognizer |
+| `src/com/rampey/voice/` | Internal voice package: capture (speech detection, turn-taking) for Ask, and on-device Whisper for the voice-typing fallback |
 | `third_party/material-color-utilities/` | Google's colour library (vendored source) |
 | `third_party/sherpa-onnx/` | Java bindings for the sherpa-onnx native runtime |
-| `res/` | Vector icons, styles, accessibility and voice-interaction XML |
+| `res/` | Vector icons, styles, accessibility, voice-interaction and recognition-service XML |
 | `assets/fonts/` | Google Sans Flex and its licence files |
 | `assets/voice/`, `assets/licenses/` | Silero voice activity model and native-runtime licences |
 | `scripts/`, `*.sh` | Build, install, uninstall and assistant setup |
-| `tests/` | Voice unit tests, on-device intent test, assistant-script tests |
+| `tests/` | Voice unit tests, on-device intent test and dictation probe, assistant-script tests |
 
 ## Main classes
 
@@ -58,8 +58,8 @@ and `third_party/` against `android.jar` (API 34, min SDK 31) and packages the A
 
 ### Voice (optional, from upstream)
 
-- **`AssistService`**, **`AssistSessionService`**, **`AssistRecognitionService`**: register MaterialTV as an
-  Android assistant when the user selects it.
+- **`AssistService`**, **`AssistSessionService`**: register MaterialTV as an Android assistant when the user
+  selects it (Android also requires an assistant app to have a speech recognizer, `AssistRecognitionService`).
 - **`MaterialVoiceSession`**, **`VoiceOrb`**, **`VoiceStages`**, **`VoiceFocusLease`**: the assistant window,
   its animation and turn handling.
 - **`VoiceAgent`**: sends recorded audio and TV context to Gemini through OpenRouter with the user's key.
@@ -70,6 +70,16 @@ and `third_party/` against `android.jar` (API 34, min SDK 31) and packages the A
 
 Ask in `HomeActivity` uses this path only when a key is stored and MaterialTV is the selected assistant;
 otherwise it sends `ACTION_ASSIST` to the TV's own assistant.
+
+### Voice typing (optional)
+
+- **`AssistRecognitionService`**: the system speech recognizer, in its own `:speech` process, chosen with the
+  secure setting `voice_recognition_service` ([voice-typing.md](voice-typing.md)). Passes each request to Google's
+  recognizer (`com.google.android.tts`) with `in` rewritten to `id-ID`; only if that service is missing or can't
+  be started does it run `Dictation`.
+- **`Dictation`**, **`DictationText`** (`com.rampey.voice`): one utterance from the caller's audio stream or the
+  mic, Silero to find the end of speech, then Whisper (English or Indonesian) through `LocalSpeech` and
+  `OfflineHearing`; the model is freed 3 minutes after the last request.
 
 ## Performance notes
 

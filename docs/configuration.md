@@ -81,6 +81,7 @@ key-remapping app has to send this intent instead.
 | Now Playing | `adb shell cmd notification allow_listener com.rampey.materialtv/com.rampey.materialtv.MediaListener` |
 | Dock by usage | `adb shell cmd appops set com.rampey.materialtv GET_USAGE_STATS allow` |
 | Screensaver | `adb shell settings put secure screensaver_components com.rampey.materialtv/.Screensaver` |
+| Voice typing recognizer (optional) | `adb shell settings put secure voice_recognition_service com.rampey.materialtv/.AssistRecognitionService` (also grant `RECORD_AUDIO`; steps and undo in [voice-typing.md](voice-typing.md)) |
 
 Without notification access the Now Playing card does not appear. Without usage access the dock fills from
 `dock.txt` and installed apps only.
@@ -92,3 +93,9 @@ The clock follows the TV's 12/24-hour setting (Settings → System → Date & ti
 Ask uses Gemini through OpenRouter only when a key has been set and MaterialTV is the selected assistant;
 otherwise it opens the TV's own assistant. Setup (`install-voice.sh`, `assistant.sh`) is described in
 [AGENTS.md](../AGENTS.md#gemini-voice-preview).
+
+## Voice typing (optional)
+
+Selecting MaterialTV as the system speech recognizer (row above) lets Gboard's voice typing use Google's offline
+Indonesian pack; [voice-typing.md](voice-typing.md) has the full setup. The on-device Whisper fallback, used only
+when Google's speech service is missing, reads its model from `asr/` in the files folder.
