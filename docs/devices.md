@@ -1,0 +1,39 @@
+# Tested devices
+
+MaterialTV runs on Android 12+ TVs that run ARMv7 apps. These devices were set up and checked by hand; other
+Google TV devices with the same chip and firmware family should behave the same way.
+
+| | Xiaomi TV Stick 4K (2nd gen) | Xiaomi TV Box S (3rd gen) 4K |
+|---|---|---|
+| Model | `MiTV-AFMU1` | `MiTV-AFMU0` |
+| Chip | Amlogic S905X5M | Amlogic S905X5M |
+| Apps run as | `armeabi-v7a` (32-bit) | `armeabi-v7a` (32-bit) |
+| RAM / storage | 2 GB / 8 GB | 2 GB / 32 GB |
+| OS | Google TV 14 | Google TV 14 |
+| Checked | 2026-12-03/04 | 2026-12-04 |
+
+## What works
+
+| Feature | Stick | Box S |
+|---|---|---|
+| Home (set with `cmd package set-home-activity`) | Yes | Yes |
+| Dock from `dock.txt`, Now Playing, synced lyrics, weather | Yes | Yes |
+| Screensaver | Yes | Yes |
+| Voice typing offline, English and Indonesian ([voice-typing.md](voice-typing.md)) | Yes (test app); Gboard with the remote not yet tried | Yes (test app); Gboard with the remote not yet tried |
+| Remote shortcuts through CleanYourTV's key helper (`app_keys`) | Yes: YouTube, Netflix, Prime Video → Vidio, Xiaomi TV+, APPS → All apps, hold Home → mute | Installed with the same settings; not yet tried with the remote |
+
+Both devices use Google's offline speech packs: en-US v3072 and id-ID v3059.
+
+## Device notes
+
+- **Home button.** Google TV's own launcher outranks other home apps. On both devices it is disabled, so
+  `set-home-activity` is enough; `HomeKeyService` is not needed there.
+- **Remote buttons.** On these firmwares the YouTube, APPS and Prime Video buttons are global keys handled by the
+  system (YouTube and APPS go to Google TV's launcher, Prime Video to Xiaomi's `mitv.service`). With Google TV's
+  launcher disabled, YouTube and APPS do nothing until a key helper maps them. Shell-injected key events
+  (`input keyevent`) don't reach the key helper on the Box S, so test buttons with the real remote.
+- **Box S file transfer.** `adb install` and `adb push` run at full speed. On the stick they are very slow
+  over Wi-Fi; stream large files with `nc` instead.
+- **Performance setup used on both:** daily apps precompiled with `pm bg-dexopt-job`; Netflix, Vidio, Xiaomi
+  TV+ and TV Hub set to `RUN_IN_BACKGROUND ignore` (not YouTube: casting; not Spotify: music); Wi-Fi and
+  Bluetooth background scanning off; no RAM cleaners or process limits.
