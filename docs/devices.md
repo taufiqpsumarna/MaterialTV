@@ -36,6 +36,7 @@ Both devices use Google's offline speech packs: en-US v3072 and id-ID v3059.
   `voice_interaction_service` was empty: Assistant got no remote audio ("PFD was not requested within 15 seconds").
   Fixed with `adb shell settings put secure voice_interaction_service com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService`.
   The cause is unknown; check this setting if the mic button fails on another device.
+- **Remote mic cutting out mid-sentence (Box S, 2026-12-04).** The remote lost its Bluetooth link about 1 s after the mic opened (`on_le_disconnect … CONNECTION_TIMEOUT`, then `AtvRemote.VoiceOverBle: … mic open error (code: 4)`), so Assistant got no audio and closed with no speech. Fresh remote batteries fixed it; streaming mic audio draws the most power. If it persists, re-pair the remote in Settings → Remotes & Accessories.
 - **Box S file transfer.** `adb install` and `adb push` run at full speed. On the stick they are very slow
   over Wi-Fi; stream large files with `nc` instead.
 - **Performance setup used on both:** daily apps precompiled with `pm bg-dexopt-job`; Netflix, Vidio, Xiaomi
