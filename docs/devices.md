@@ -19,8 +19,8 @@ Google TV devices with the same chip and firmware family should behave the same 
 | Home (set with `cmd package set-home-activity`) | Yes | Yes |
 | Dock from `dock.txt`, Now Playing, synced lyrics, weather | Yes | Yes |
 | Screensaver | Yes | Yes |
-| Voice typing offline, English and Indonesian ([voice-typing.md](voice-typing.md)) | Yes (test app); Gboard with the remote not yet tried | Yes (test app); Gboard with the remote not yet tried |
-| Remote shortcuts through CleanYourTV's key helper (`app_keys`) | Yes: YouTube, Netflix, Prime Video → Vidio, Xiaomi TV+, APPS → All apps, hold Home → mute | Installed with the same settings; not yet tried with the remote |
+| Voice typing offline, English and Indonesian ([voice-typing.md](voice-typing.md)) | Yes (test app); Gboard with the remote not yet tried | Yes (test app); CONFIRMED: Gboard with the remote (English and Indonesian) |
+| Remote shortcuts through CleanYourTV's key helper (`app_keys`) | Yes: YouTube, Netflix, Prime Video → Vidio, Xiaomi TV+, APPS → All apps, hold Home → mute | CONFIRMED with the real remote: YouTube, Prime Video → Vidio, APPS → All apps, hold Home → mute |
 
 Both devices use Google's offline speech packs: en-US v3072 and id-ID v3059.
 
@@ -32,6 +32,10 @@ Both devices use Google's offline speech packs: en-US v3072 and id-ID v3059.
   system (YouTube and APPS go to Google TV's launcher, Prime Video to Xiaomi's `mitv.service`). With Google TV's
   launcher disabled, YouTube and APPS do nothing until a key helper maps them. Shell-injected key events
   (`input keyevent`) don't reach the key helper on the Box S, so test buttons with the real remote.
+- **Remote microphone (Box S).** Gboard voice typing with the remote mic failed at first because the secure setting
+  `voice_interaction_service` was empty: Assistant got no remote audio ("PFD was not requested within 15 seconds").
+  Fixed with `adb shell settings put secure voice_interaction_service com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService`.
+  The cause is unknown; check this setting if the mic button fails on another device.
 - **Box S file transfer.** `adb install` and `adb push` run at full speed. On the stick they are very slow
   over Wi-Fi; stream large files with `nc` instead.
 - **Performance setup used on both:** daily apps precompiled with `pm bg-dexopt-job`; Netflix, Vidio, Xiaomi
