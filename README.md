@@ -159,6 +159,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Further documentation:
 - [docs/configuration.md](docs/configuration.md): config files, intents, ADB settings
 - [docs/architecture.md](docs/architecture.md): main classes and what they do
 - [docs/privacy.md](docs/privacy.md): permissions and network requests
+- [docs/voice-typing.md](docs/voice-typing.md): offline voice typing with Google's speech service and Gboard
 - [AGENTS.md](AGENTS.md): upstream's design rules, voice setup and troubleshooting
 
 ## What changed from upstream
