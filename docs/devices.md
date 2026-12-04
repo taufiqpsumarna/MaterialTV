@@ -19,7 +19,7 @@ Google TV devices with the same chip and firmware family should behave the same 
 | Home (set with `cmd package set-home-activity`) | Yes | Yes |
 | Dock from `dock.txt`, Now Playing, synced lyrics, weather | Yes | Yes |
 | Screensaver | Yes | Yes |
-| Voice typing offline, English and Indonesian ([voice-typing.md](voice-typing.md)) | Yes (test app); Gboard with the remote not yet tried | Yes, with Gboard and the remote (English and Indonesian) |
+| Voice typing offline, English and Indonesian ([voice-typing.md](voice-typing.md)) | Yes, with Gboard and the remote (English and Indonesian) | Yes, with Gboard and the remote (English and Indonesian) |
 | Remote shortcuts through CleanYourTV's key helper (`app_keys`) | Yes: YouTube, Netflix, Prime Video → Vidio, Xiaomi TV+, APPS → All apps, hold Home → mute | Yes, with the real remote: YouTube, Netflix, Prime Video → Vidio, Xiaomi TV+, APPS → All apps, hold Home → mute |
 
 Both devices use Google's offline speech packs: en-US v3072 and id-ID v3059.
