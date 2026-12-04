@@ -7,10 +7,12 @@ recognizer and passes the remote's audio as a pipe in Google's extra `com.google
 The remote's **Assistant** button is something else: it opens Google Assistant (`katniss`), which works online only.
 
 MaterialTV's `AssistRecognitionService` can be selected as that recognizer to make **Indonesian work offline**
-(see below). MaterialTV's **Ask** button is unrelated: it records audio itself and sends the clip to Gemini.
+(see below). MaterialTV's **Ask** button is unrelated: when Gemini voice is set up it records audio itself and
+sends the clip to Gemini; otherwise it opens the TV's own assistant.
 
-Checked on a Xiaomi TV Stick 4K 2nd gen (Google TV 14) on 2026-12-04. Other Google TV devices with the same
-Google speech service should behave the same way.
+Checked on a Xiaomi TV Stick 4K (2nd gen) and a Xiaomi TV Box S (3rd gen) 4K, both Google TV 14, on 2026-12-04
+([devices.md](devices.md)). Other Google TV devices with the same Google speech service should behave the same
+way.
 
 ## Download an offline language pack
 
@@ -42,11 +44,16 @@ twice to focus **Download**, then **OK**.
 ## Offline Indonesian through MaterialTV
 
 MaterialTV's recognizer (process `com.rampey.materialtv:speech`) passes each request to Google's recognizer
-unchanged except the language: `in` becomes `id-ID`. Google's offline packs then serve both English and
-Indonesian, with live words. If Google's speech service is missing, it falls back to on-device Whisper
-(English/Indonesian) when a sherpa-onnx Whisper export is in the app's `files/asr/` folder (`whisper-encoder.onnx`,
-`whisper-decoder.onnx`, `tokens.txt`); measured on the stick, Whisper tiny/base is slower and far less accurate in
-Indonesian than Google's pack.
+unchanged except the language: `in` (also `in-ID`, `in_ID`) becomes `id-ID`. Google's offline packs then serve
+both English and Indonesian, with live words. Google's service still decides between online and offline, as it
+does when it is the recognizer itself.
+
+Only if Google's speech service (`com.google.android.tts`) is missing or can't be started, MaterialTV answers with
+on-device Whisper instead, English or Indonesian only (other languages get "language not supported"). It needs a
+sherpa-onnx Whisper export, multilingual for Indonesian, pushed to
+`/sdcard/Android/data/com.rampey.materialtv/files/asr/` (`whisper-encoder.onnx`, `whisper-decoder.onnx`,
+`tokens.txt`); without it requests fail with "language unavailable". Measured on the stick, Whisper tiny/base is
+slower and far less accurate in Indonesian than Google's pack.
 
 ```sh
 adb shell settings get secure voice_recognition_service          # note it, to undo
@@ -57,8 +64,9 @@ adb shell am force-stop com.google.android.inputmethod.latin     # Gboard reads 
 
 Undo: put back the value you noted (Google's is
 `com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService`), then
-force-stop Gboard again. `logcat -s MaterialTvDictation` shows one line per request (language and engine only,
-never audio or text). `tests/dictation/` builds a developer-only probe that streams a WAV the way Gboard does.
+force-stop Gboard again. `logcat -s MaterialTvDictation` shows metadata only: the calling app, the language, the
+engine (`google` or `whisper`), the names of the request's extras and the outcome, never audio or text.
+`tests/dictation/` builds a developer-only probe that streams a WAV the way Gboard does.
 
 ## Testing without internet
 

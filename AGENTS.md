@@ -8,28 +8,39 @@ Installation, build and troubleshooting details also live here; keep the README 
 > rules, voice setup and troubleshooting. Upstream release downloads do not contain MaterialTV's changes: build
 > the APK from this repository (see the [README](README.md#build)) and run `install.sh` from a checkout. Where
 > this file says the dock cannot be pinned, `dock.txt` now does that ([docs/configuration.md](docs/configuration.md)).
+> MaterialTV is tested on a Xiaomi TV Stick 4K (2nd gen) and a Xiaomi TV Box S (3rd gen) 4K, both Google TV 14
+> ([docs/devices.md](docs/devices.md)). Device and voice-typing procedures for agents live in
+> [`.agents/skills/`](.agents/skills/).
 
 ## What this is
 
 A fluid launcher for Android TV / Google TV: the user's most-used apps, colors that follow the focused app,
 Material 3 Expressive design. Version 0.1.5 adds optional
-Gemini voice through OpenRouter, using the user's own key. Home works offline. It contains no debloat tooling.
+Gemini voice through OpenRouter, using the user's own key. MaterialTV adds weather, synced lyrics and an optional
+system speech recognizer for voice typing ([docs/voice-typing.md](docs/voice-typing.md)). Home works offline.
+It contains no debloat tooling.
 
 ## Hard rules
 
-- **Network is limited to an explicit voice request.** This preview sends recorded audio and the documented
-  TV context through OpenRouter using the person's key. Commands use Android intents and media/volume APIs.
+- **Network only for documented features.** Weather (Open-Meteo, ipwho.is without `weather.txt`), lyrics (LRCLIB)
+  and explicit Gemini voice requests, as listed in [docs/privacy.md](docs/privacy.md). Gemini voice sends recorded
+  audio and the documented TV context through OpenRouter using the person's key. Commands use Android intents and
+  media/volume APIs. The voice-typing recognizer makes no network request itself: it hands the request to Google's
+  speech service (`com.google.android.tts`), which may use Google's servers as it does when it is the recognizer.
   No screen reading, screen images, UI navigation, loopback ADB client, telemetry, background inference, or bundled keys.
-  Keep the stable launcher's offline behavior outside explicit voice requests.
+  Home, the dock and the screensaver keep working offline.
 - **Nothing user-specific in code.** The dock comes from on-device usage stats and installed apps; HDMI devices come
   from HDMI-CEC names. No hardcoded app lists, TV models, IPs or names.
 - **No brand logos we don't own.** Console tiles use Material icons on a tone of the brand hue, never a logo.
 - **Home stops animating while another app is on screen.** Stop its loops in `onPause`; resume in `onResume`.
   The assistant may animate only while its window is visible; hiding it cancels capture and pending actions.
-- **Smooth on weak TVs** (4 × Cortex-A73 at 1.39 GHz, 2.4 GB RAM): animations run on display frames
+- **Smooth on weak TVs** (upstream's reference: 4 × Cortex-A73 at 1.39 GHz, 2.4 GB RAM; MaterialTV's test
+  devices have 2 GB, see [docs/devices.md](docs/devices.md)): animations run on display frames
   (`postOnAnimation`, time-based), cost only while Home is visible, and must keep 0 janky frames in `dumpsys gfxinfo`.
-- **Plain Java Views, no Gradle.** Vendored color utilities plus the pinned capture runtime described below.
-  No local ASR or LLM weights, workers, or model downloads in this preview. No Compose.
+- **Plain Java Views, no Gradle.** Vendored color utilities plus the pinned sherpa-onnx runtime described below.
+  No LLM weights, and no bundled ASR weights or in-app model downloads. The only local ASR is voice typing's
+  Whisper fallback (`Dictation`), used only when Google's speech service is missing; its model is pushed over ADB to
+  `files/asr/` and it runs in the recognizer's own `:speech` process. No Compose.
 - **Test on a real TV** with full-resolution screenshots (`adb exec-out screencap -p`) of every focus state you touch.
 
 ## Material 3 Expressive, as used here
@@ -171,8 +182,9 @@ It starts after the TV's idle time (`adb shell settings get system screen_off_ti
 
 ## Privacy
 
-Version 0.1.5 has `INTERNET` and `RECORD_AUDIO` for optional Gemini voice; earlier releases had no internet permission.
-Pressing the mic or Ask records a turn and sends the WAV plus TV context through OpenRouter. Context includes
+Version 0.1.5 has `INTERNET` (weather, lyrics, optional Gemini voice), `RECORD_AUDIO` (Gemini voice and voice
+typing) and `QUERY_ALL_PACKAGES` (voice typing); earlier releases had no internet permission.
+When Gemini is selected, pressing the mic or Ask records a turn and sends the WAV plus TV context through OpenRouter. Context includes
 installed apps, most-used app ranking, foreground app, media title/artist and playback state, HDMI inputs,
 volume, local time, and the last four voice exchanges held in memory. Android assist-data requests are disabled.
 The assistant cannot read another app's screen or personal watch/listening history. It does not upload images,
@@ -180,9 +192,12 @@ click controls, or run an app-navigation loop. The Home-button accessibility ser
 The assistant log contains timing, token/cost, action metadata and errors, not audio or
 transcripts. The key lives in the app's external files directory; keep USB debugging access trusted.
 When selected as the system speech recognizer (opt-in over ADB, see [docs/voice-typing.md](docs/voice-typing.md)),
-MaterialTV hands voice-typing audio to Google's speech service (the same one Android uses by default; it uses its
-offline packs, and the network when it has one) or to on-device Whisper, and never sends audio anywhere itself;
-`QUERY_ALL_PACKAGES` lets it check the calling app's microphone permission.
+`AssistRecognitionService` runs in the `:speech` process and passes each request, with the caller's audio stream,
+to Google's speech service (the same one Android uses by default; it uses its offline packs, and the network when
+it has one) with only `in` rewritten to `id-ID`. Only if that service is missing does on-device Whisper answer.
+MaterialTV never sends voice-typing audio anywhere itself, and its `MaterialTvDictation` log holds metadata only,
+never audio or text. `QUERY_ALL_PACKAGES` lets it check the calling app's microphone permission and find Google's
+speech service.
 
 Inspect permissions with `aapt2 dump permissions build/material-tv-launcher.apk`.
 
@@ -207,7 +222,8 @@ installed app packages, known HDMI inputs, media commands and volume bounds befo
 Back, Home and dismissal invalidate the turn so a late reply cannot run actions.
 
 Requirements: Android 12+, a TV supporting ARMv7 apps, ADB, an OpenRouter key with credit/access to that model,
-and internet on the TV. There is no local speech recognizer, LLM, or automatic offline fallback.
+and internet on the TV. Gemini voice has no local speech recognizer or LLM, and no automatic offline fallback
+(voice typing's recognizer is separate; see [docs/voice-typing.md](docs/voice-typing.md)).
 
 ```bash
 python3 scripts/prepare-voice.py  # verifies/downloads the pinned native capture runtime
@@ -254,7 +270,7 @@ An accepted play-from-search is reported as "Playback requested in the app", not
 History, personal playlists, sign-in flows and arbitrary UI steps are unsupported. Explain the limit instead of
 substituting a public search. Reject removed/unknown action types before any dispatch and reject mixed app-open
 plus current-session media actions to avoid playing stale content in the wrong app. The microphone, Silero endpoint
-detection, audio-focus handoff, Gemini model, and assistant overlay are unchanged. No local ASR/LLM is added.
+detection, audio-focus handoff, Gemini model, and assistant overlay are unchanged. Gemini voice adds no local ASR/LLM.
 Back/Home or dismissal invalidates pending commands; there is no always-listening wake word.
 
 The removed Android-use experiment is not bundled: no accessibility tree, images, clicks, TV remote keys,
@@ -274,7 +290,10 @@ bash tests/voice/run.sh
 ./build.sh
 ```
 
-The Java regressions cover audio-focus cancellation, capture trimming and capture/decoder queue behavior.
+The Java regressions (`tests/voice/run.sh`, no device needed) cover audio-focus cancellation, capture trimming,
+capture/decoder queue behavior, and voice typing's language mapping (`in`/`in-ID`/`id-ID` → `id`) and Whisper text
+clean-up. `tests/dictation/build.sh` builds a developer-only probe (`tests/dictation/device/`) that streams a WAV
+to the speech recognizer through an audio pipe the way Gboard does; it logs under `DictationProbe`.
 The optional developer-only intent instrumentation under `tests/intents/device/` checks the production media
 intent adapter and action executor, including complete query preservation and rejection of old Android-use plans.
 It can test synthetic text through the real Gemini planner and execute the resulting intent. It does not prove
@@ -316,6 +335,7 @@ elsewhere. The code is plain Java:
 | [`CookieDrawable.java`](src/com/rampey/materialtv/CookieDrawable.java) | The morphing background shape |
 | [`Screensaver.java`](src/com/rampey/materialtv/Screensaver.java), [`ShapeScene.java`](src/com/rampey/materialtv/ShapeScene.java) | The time-of-day screensaver |
 | [`HomeKeyService.java`](src/com/rampey/materialtv/HomeKeyService.java) | The Home-button redirect |
+| [`AssistRecognitionService.java`](src/com/rampey/materialtv/AssistRecognitionService.java), [`Dictation.java`](src/com/rampey/voice/Dictation.java) | The voice-typing recognizer (`:speech` process) and its Whisper fallback |
 </details>
 
 ## Troubleshooting
@@ -342,7 +362,8 @@ for weak TVs, in Material 3 Expressive. You can use this launcher on its own or 
 **How much memory does it use?**
 The Gemini preview measured about 67 MB idle on Home (PSS in `adb shell dumpsys meminfo com.rampey.materialtv`)
 with an APK of about 13 MB. This is an idle measurement, not peak memory during recording or a request.
-The stable launcher previously measured about 40 MB. Your numbers will differ.
+The stable launcher previously measured about 40 MB. The voice-typing recognizer, added later, runs in its own
+process (`com.rampey.materialtv:speech`) and was not part of these measurements. Your numbers will differ.
 
 **Does it switch my PS5 on?**
 Only when you select its tile. Switching to the input wakes the console over HDMI-CEC, same as the TV's input
@@ -357,7 +378,7 @@ Apache 2.0, see [`LICENSE`](LICENSE). Bundled:
 [material-color-utilities](https://github.com/material-foundation/material-color-utilities) (Apache 2.0) and
 [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) (SIL Open Font License 1.1). "Google",
 "Google Sans" and "Material Design" belong to Google; this project is not affiliated with or endorsed by Google.
-The voice capture runtime and detector notices are documented in `third_party/sherpa-onnx/README.md` and bundled
+The voice runtime (capture and the Whisper fallback) and detector notices are documented in `third_party/sherpa-onnx/README.md` and bundled
 under `assets/licenses/`. The Android-use and on-device ADB libraries are no longer bundled.
 
 ## Pull request reports

@@ -36,6 +36,9 @@ Only the project name differs. See [What changed from upstream](#what-changed-fr
   Apps button can be mapped to it with a key-remapping app.
 - **Ask** opens Gemini voice when it is set up (upstream feature, needs your own OpenRouter key), otherwise the
   TV's own assistant (Google Assistant).
+- **Voice typing recognizer** (optional, set over ADB). As the system speech recognizer it passes Gboard's
+  requests to Google's speech service with Indonesian asked as `id-ID`, so Google's offline packs serve English
+  and Indonesian. See [docs/voice-typing.md](docs/voice-typing.md).
 - **Home-button takeover** on Google TV through a small accessibility service (Google TV ignores other default
   home apps). It reads no screen content.
 - **Light on the CPU.** Home stops animating while another app is in front, and the Home background stays still.
@@ -117,10 +120,21 @@ accessibility services already enabled.
 
 ## Supported TVs
 
-Tested on a **Xiaomi TV Stick 4K 2nd gen (Google TV 14)**. Upstream supports Android TV / Google TV on
-Android 12 or newer.
+Tested on two Google TV 14 devices, both with an Amlogic S905X5M and apps running as `armeabi-v7a` (32-bit):
 
-The APK packages ARMv7 native libraries (for the optional voice feature), so the TV must run 32-bit ARM apps.
+- **Xiaomi TV Stick 4K (2nd gen)**, `MiTV-AFMU1`
+- **Xiaomi TV Box S (3rd gen) 4K**, `MiTV-AFMU0`
+
+What works on each, and device notes: [docs/devices.md](docs/devices.md). Other Google TV devices with the same
+chip and firmware family should behave the same, but have not been checked.
+
+Requirements:
+
+- **Android 12 (API 31) or newer**, Android TV or Google TV (`build.sh` sets min SDK 31, target SDK 34).
+- **32-bit ARM app support.** The APK ships native libraries (for the voice features) for `armeabi-v7a` only.
+  32-bit ARM TVs run it, and so do 64-bit ARM TVs that keep 32-bit app support, as most TV firmware does. A
+  64-bit-only device cannot install it (`INSTALL_FAILED_NO_MATCHING_ABIS`). Check with
+  `adb shell getprop ro.product.cpu.abilist`: the list must contain `armeabi-v7a`.
 
 ## Configuration
 
@@ -148,9 +162,11 @@ Home works without a network. With one, MaterialTV contacts:
 | [LRCLIB](https://lrclib.net) | Once per new song | Title, artist, album and length of the playing song |
 | [OpenRouter](https://openrouter.ai) (optional, upstream voice) | Only during a voice request, and only if you set a key | Recorded audio and TV context, see upstream's notes |
 
-No accounts or API keys are needed for weather or lyrics. Nothing is sent for analytics.
+No accounts or API keys are needed for weather or lyrics. Nothing is sent for analytics. If you choose MaterialTV
+as the speech recognizer for voice typing, it hands the audio to Google's speech service on the TV (Android's
+default recognizer, which may use Google's servers when online) and makes no network request itself.
 
-See [docs/privacy.md](docs/privacy.md) for permissions and network requests.
+See [docs/privacy.md](docs/privacy.md) for permissions, network requests and the voice-typing data flow.
 
 ## Contributing
 
@@ -158,7 +174,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Further documentation:
 
 - [docs/configuration.md](docs/configuration.md): config files, intents, ADB settings
 - [docs/architecture.md](docs/architecture.md): main classes and what they do
-- [docs/privacy.md](docs/privacy.md): permissions and network requests
+- [docs/privacy.md](docs/privacy.md): permissions, network requests, microphone and voice-typing data flow
 - [docs/devices.md](docs/devices.md): tested devices (Xiaomi TV Stick 4K 2nd gen, Xiaomi TV Box S 3rd gen) and what works on each
 - [docs/voice-typing.md](docs/voice-typing.md): offline voice typing with Gboard, including Indonesian through Google's offline pack (MaterialTV as the speech recognizer)
 - [AGENTS.md](AGENTS.md): upstream's design rules, voice setup and troubleshooting
@@ -175,6 +191,8 @@ Starting from upstream commit `9d61f6f`:
 - All apps hides other home screens' entries
 - Screensaver: centred clock, date and weather; lyrics mode; dimmed wallpaper that stays still between hourly changes
 - Still Home background (it used about two-thirds of a CPU core when animated)
+- System speech recognizer for voice typing: Indonesian offline through Google's pack, on-device Whisper if
+  Google's speech service is missing
 - Security fixes: the settings/voice-key activity is no longer exported; clean tile focus without glow spill
 
 ## Credits
@@ -182,7 +200,7 @@ Starting from upstream commit `9d61f6f`:
 - [Prudhvi Rampey](https://github.com/0xRampey), author of material-tv-launcher, on which this is built
 - [material-color-utilities](https://github.com/material-foundation/material-color-utilities) (Apache 2.0)
 - [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) (SIL Open Font License 1.1)
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), ONNX Runtime and the Silero voice activity detector, used by the optional voice feature
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), ONNX Runtime and the Silero voice activity detector, used by the optional voice features
 - Weather and air quality by [Open-Meteo](https://open-meteo.com); lyrics by [LRCLIB](https://lrclib.net); IP location by [ipwho.is](https://ipwho.is)
 
 ## License
